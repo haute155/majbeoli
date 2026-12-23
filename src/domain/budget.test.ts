@@ -84,6 +84,18 @@ describe("summarizeBudget", () => {
     expect(summarizeBudget(split, "2027-01").living).toBe(900_000);
   });
 
+  it("0원은 올바른 금액이고, 0원 생활비도 한도 하나로 센다", () => {
+    const zero = { kind: "living", amount: 0 } as const;
+    expect(summarizeBudget([zero], "2026-12").living).toBe(0);
+    expect(() =>
+      summarizeBudget([zero, { ...zero, amount: 5 }], "2026-12"),
+    ).toThrow(RangeError);
+  });
+
+  it("항목이 없어도 잘못된 월은 거부한다", () => {
+    expect(() => summarizeBudget([], "2026-13")).toThrow(RangeError);
+  });
+
   it("알 수 없는 종류는 거부한다", () => {
     const item = { kind: "savings", amount: 1 } as unknown as BudgetItem;
     expect(() => summarizeBudget([item], "2026-12")).toThrow(RangeError);
@@ -97,7 +109,7 @@ describe("summarizeBudget", () => {
     expect(summarizeBudget([], "2026-12").investable).toBe(0);
   });
 
-  it.each([-1, 0.5, Number.NaN, Number.POSITIVE_INFINITY])(
+  it.each([-1, 0.5, 2 ** 53, Number.NaN, Number.POSITIVE_INFINITY])(
     "잘못된 금액 %s은 거부한다",
     (amount) => {
       expect(() =>
@@ -146,7 +158,7 @@ describe("isActiveInMonth", () => {
     );
   });
 
-  it.each(["2026-13", "2026-1", "202612", ""])(
+  it.each(["2026-13", "2026-00", "2026-1", "2026-12-01", "12026-12", "202612", ""])(
     "잘못된 월 '%s'은 거부한다",
     (month) => {
       expect(() => isActiveInMonth({}, month)).toThrow(RangeError);
