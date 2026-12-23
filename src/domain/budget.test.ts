@@ -42,13 +42,13 @@ describe("summarizeBudget", () => {
     const result = summarizeBudget(
       [
         { kind: "income", amount: 1_000_000 },
-        { kind: "allowance", amount: 250_000 },
+        { kind: "allowance", amount: 240_000 },
         { kind: "goal", amount: 450_000 },
       ],
       "2026-12",
     );
-    expect(result.general).toBe(250_000);
-    expect(result.investable).toBe(750_000);
+    expect(result.general).toBe(240_000);
+    expect(result.investable).toBe(760_000);
   });
 
   it("소득과 적립금이 여러 개면 모두 더한다", () => {
