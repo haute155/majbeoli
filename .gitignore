@@ -1,0 +1,19 @@
+# OS
+.DS_Store
+
+# 의존성
+node_modules/
+
+# 환경변수 (금융 데이터 — 절대 커밋 금지)
+.env
+.env.*
+!.env.example
+
+# 빌드 산출물
+dist/
+build/
+.output/
+.next/
+
+# 로그
+*.log
