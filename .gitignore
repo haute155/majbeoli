@@ -32,3 +32,8 @@ next-env.d.ts
 
 # 인증서
 *.pem
+
+# 개인 자료 (공개 저장소에 올리지 않는다)
+*PRIVATE*
+CLAUDE.local.md
+.claude/settings.local.json

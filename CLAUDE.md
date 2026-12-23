@@ -10,7 +10,7 @@
 
 ## 기준 문서
 
-- 제품 정책과 검수 기준: `Majbeoli_PRD.md` (계산은 5절, 검수 숫자는 8절, 개발 방식은 10절)
+- 제품 정책과 검수 기준: `Majbeoli_PRD.md` (계산은 5절, 검수 숫자는 8절, 개발 방식은 10절, 남은 결정은 13절)
 - 작업 목록과 진행 상황: GitHub Issues (`gh issue list`)
 - 설계 결정 기록: `~/.claude/decisions/majbeoli.md`
 
