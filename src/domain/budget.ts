@@ -49,12 +49,18 @@ export function isActiveInMonth(
   month: string,
 ): boolean {
   assertMonth(month);
-  if (item.startMonth) assertMonth(item.startMonth);
-  if (item.endMonth) assertMonth(item.endMonth);
+  // 빈 문자열은 '기간 제한 없음'이 아니라 잘못된 값이므로 null과 구분한다.
+  const start = item.startMonth ?? null;
+  const end = item.endMonth ?? null;
+  if (start !== null) assertMonth(start);
+  if (end !== null) assertMonth(end);
 
   // YYYY-MM은 자릿수가 고정이라 문자열 순서가 달력 순서와 같다.
-  if (item.startMonth && month < item.startMonth) return false;
-  if (item.endMonth && month > item.endMonth) return false;
+  if (start !== null && end !== null && start > end) {
+    throw new RangeError("시작 월은 종료 월보다 늦을 수 없습니다.");
+  }
+  if (start !== null && month < start) return false;
+  if (end !== null && month > end) return false;
   return true;
 }
 
@@ -68,6 +74,7 @@ export function summarizeBudget(
 ): BudgetSummary {
   assertMonth(month);
   const total = { income: 0, refund: 0, general: 0, living: 0, fund: 0 };
+  let hasLiving = false;
 
   for (const item of items) {
     assertWon(item.amount);
@@ -80,8 +87,20 @@ export function summarizeBudget(
         break;
       case "goal":
         break; // 목표액은 나가는 돈이 아니다.
-      default:
+      case "living":
+        if (hasLiving) {
+          throw new RangeError("한 달의 생활비 한도는 하나만 둘 수 있습니다.");
+        }
+        hasLiving = true;
+        total.living = item.amount;
+        break;
+      case "income":
+      case "refund":
+      case "fund":
         total[item.kind] += item.amount;
+        break;
+      default:
+        throw new RangeError("알 수 없는 예산 항목입니다.");
     }
   }
 

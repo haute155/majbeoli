@@ -33,7 +33,7 @@ describe("summarizeBudget", () => {
     expect(summarizeBudget(items, "2026-12").investable).toBe(970_000);
   });
 
-  it("T08 예상 환급 12,000원을 더하면 982,000원이다", () => {
+  it("T08 중 예산: 예상 환급 12,000원을 더하면 982,000원이다", () => {
     const withRefund = [...items, { kind: "refund", amount: 12_000 } as const];
     expect(summarizeBudget(withRefund, "2026-12").investable).toBe(982_000);
   });
@@ -49,6 +49,44 @@ describe("summarizeBudget", () => {
     );
     expect(result.general).toBe(300_000);
     expect(result.investable).toBe(700_000);
+  });
+
+  it("소득과 적립금이 여러 개면 모두 더한다", () => {
+    const result = summarizeBudget(
+      [
+        { kind: "income", amount: 3_000_000 },
+        { kind: "income", amount: 1_200_000 },
+        { kind: "fund", amount: 200_000 },
+        { kind: "fund", amount: 110_000 },
+        { kind: "refund", amount: 5_000 },
+        { kind: "refund", amount: 7_000 },
+      ],
+      "2026-12",
+    );
+    expect(result).toMatchObject({
+      income: 4_200_000,
+      fund: 310_000,
+      refund: 12_000,
+      investable: 3_902_000,
+    });
+  });
+
+  it("같은 달에 생활비 한도가 둘이면 거부하고, 기간이 다르면 허용한다", () => {
+    const living = { kind: "living", amount: 840_000 } as const;
+    expect(() => summarizeBudget([living, living], "2026-12")).toThrow(
+      RangeError,
+    );
+    const split = [
+      { ...living, endMonth: "2026-12" },
+      { ...living, amount: 900_000, startMonth: "2027-01" },
+    ];
+    expect(summarizeBudget(split, "2026-12").living).toBe(840_000);
+    expect(summarizeBudget(split, "2027-01").living).toBe(900_000);
+  });
+
+  it("알 수 없는 종류는 거부한다", () => {
+    const item = { kind: "savings", amount: 1 } as unknown as BudgetItem;
+    expect(() => summarizeBudget([item], "2026-12")).toThrow(RangeError);
   });
 
   it("부족하면 음수를 그대로 반환하고 빈 예산은 0원이다", () => {
@@ -74,6 +112,38 @@ describe("isActiveInMonth", () => {
     const item = { startMonth: "2026-10", endMonth: null };
     expect(isActiveInMonth(item, "2026-09")).toBe(false);
     expect(isActiveInMonth(item, "2026-10")).toBe(true);
+  });
+
+  it("연도가 바뀌어도 달력 순서로 비교한다", () => {
+    const item = { startMonth: "2026-10" };
+    expect(isActiveInMonth(item, "2027-03")).toBe(true);
+    expect(isActiveInMonth({ ...item, endMonth: "2026-12" }, "2027-11")).toBe(
+      false,
+    );
+  });
+
+  it("시작 월이 종료 월보다 늦으면 거부하고, 같으면 허용한다", () => {
+    expect(() =>
+      isActiveInMonth(
+        { startMonth: "2026-12", endMonth: "2026-10" },
+        "2026-11",
+      ),
+    ).toThrow(RangeError);
+    expect(
+      isActiveInMonth(
+        { startMonth: "2026-12", endMonth: "2026-12" },
+        "2026-12",
+      ),
+    ).toBe(true);
+  });
+
+  it.each(["2026-9", ""])("항목의 잘못된 월 '%s'은 거부한다", (month) => {
+    expect(() => isActiveInMonth({ startMonth: month }, "2026-12")).toThrow(
+      RangeError,
+    );
+    expect(() => isActiveInMonth({ endMonth: month }, "2026-12")).toThrow(
+      RangeError,
+    );
   });
 
   it.each(["2026-13", "2026-1", "202612", ""])(
