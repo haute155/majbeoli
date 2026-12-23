@@ -42,20 +42,20 @@ describe("summarizeBudget", () => {
     const result = summarizeBudget(
       [
         { kind: "income", amount: 1_000_000 },
-        { kind: "allowance", amount: 300_000 },
-        { kind: "goal", amount: 500_000 },
+        { kind: "allowance", amount: 250_000 },
+        { kind: "goal", amount: 450_000 },
       ],
       "2026-12",
     );
-    expect(result.general).toBe(300_000);
-    expect(result.investable).toBe(700_000);
+    expect(result.general).toBe(250_000);
+    expect(result.investable).toBe(750_000);
   });
 
   it("소득과 적립금이 여러 개면 모두 더한다", () => {
     const result = summarizeBudget(
       [
-        { kind: "income", amount: 3_000_000 },
-        { kind: "income", amount: 1_200_000 },
+        { kind: "income", amount: 2_500_000 },
+        { kind: "income", amount: 1_700_000 },
         { kind: "fund", amount: 200_000 },
         { kind: "fund", amount: 110_000 },
         { kind: "refund", amount: 5_000 },
@@ -78,10 +78,10 @@ describe("summarizeBudget", () => {
     );
     const split = [
       { ...living, endMonth: "2026-12" },
-      { ...living, amount: 900_000, startMonth: "2027-01" },
+      { ...living, amount: 880_000, startMonth: "2027-01" },
     ];
     expect(summarizeBudget(split, "2026-12").living).toBe(840_000);
-    expect(summarizeBudget(split, "2027-01").living).toBe(900_000);
+    expect(summarizeBudget(split, "2027-01").living).toBe(880_000);
   });
 
   it("0원은 올바른 금액이고, 0원 생활비도 한도 하나로 센다", () => {
