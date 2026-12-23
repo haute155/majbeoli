@@ -1,0 +1,25 @@
+# 개발용 DB. 내 컴퓨터에서만 접속할 수 있다.
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: majbeoli-db
+    # 거부된 값이 DB 로그에 남지 않게 한다.
+    command: postgres -c log_error_verbosity=terse -c log_min_error_statement=panic
+    environment:
+      POSTGRES_USER: majbeoli
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?먼저 pnpm env:setup을 실행하세요}
+      POSTGRES_DB: majbeoli
+      TZ: UTC
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - majbeoli-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U majbeoli -d majbeoli"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  majbeoli-db:
+    name: majbeoli-db

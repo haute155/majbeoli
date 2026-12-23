@@ -19,6 +19,7 @@
 - 시작할 때 작업 ID, 관련 PRD 절과 테스트 ID, 수정할 파일, 제외 범위를 확인한다.
 - 예산 계산은 `src/domain/`에서만 관리한다. 실제 확보액과 예상액, 미입력과 0원을 구분한다.
 - API는 `route.ts`(요청과 응답)와 실제 처리 코드를 나눈다. 권한과 금액은 서버에서 검증한다.
+- 금액, 항목명, 메모, 이름은 `src/server/crypto/field-cipher.ts`로 암호화해 `_enc` 열에 저장한다. 복호화한 값과 열쇠를 로그나 오류에 남기지 않는다.
 - 실제 계정, 금융정보, 인증 토큰을 프롬프트, 테스트, 화면 증거, 커밋에 넣지 않는다.
 - 설계 분기는 위임하기 전에 개발자에게 제시한다. 위임받은 에이전트는 분기를 스스로 정하지 않는다.
 - 변경 후 실행한 명령, 커밋, 검증 결과와 남은 위험을 보고한다.
@@ -37,5 +38,9 @@
 ## 명령
 
 - `pnpm dev`: 개발 서버 (http://localhost:3100)
+- `pnpm env:setup`: `.env` 생성 (처음 한 번)
+- `pnpm db:up` / `pnpm db:down`: 개발용 Postgres 시작과 종료 (127.0.0.1:5434)
+- `pnpm db:generate` / `pnpm db:migrate`: 스키마 변경을 SQL로 만들기와 적용
 - `pnpm test`: 단위 테스트
+- `pnpm test:db`: DB 테스트. `majbeoli_test`를 지우고 새로 만든다
 - `pnpm lint` / `pnpm typecheck` / `pnpm build`: 정적 검사와 빌드
