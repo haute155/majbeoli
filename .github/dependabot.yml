@@ -1,0 +1,11 @@
+# npm 패키지는 취약점이 있을 때만 PR을 받는다(저장소 설정의 보안 업데이트).
+# 여기서는 커밋으로 고정한 GitHub Actions만 한 달에 한 번 묶어서 갱신한다.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

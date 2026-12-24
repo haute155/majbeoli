@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  # main 보호 규칙이 이 이름을 필수 검사로 쓴다. 바꾸면 규칙도 함께 바꾼다.
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # 태그는 나중에 다른 코드로 바뀔 수 있어 커밋으로 고정한다. 갱신은 Dependabot이 제안한다.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      # 이 실행에서만 쓰는 비밀번호와 열쇠를 만든다. 저장소에 비밀값을 등록하지 않는다.
+      - run: pnpm env:setup
+      - run: pnpm db:up
+      - run: pnpm test:db
+      - run: pnpm build
