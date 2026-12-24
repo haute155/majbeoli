@@ -54,7 +54,7 @@ erDiagram
 
 ## 검사
 
-PR과 `main`에서 `.github/workflows/ci.yml`이 린트, 타입 검사, 단위 테스트, 마이그레이션, DB 테스트, 빌드를 실행한다. `main`은 PR로만 바꿀 수 있고 이 검사를 통과해야 병합된다. CodeQL과 Dependabot은 저장소 설정에서 켰다.
+PR과 `main`에서 `.github/workflows/ci.yml`이 린트, 타입 검사, 단위 테스트, 마이그레이션, DB 테스트, 빌드를 실행한다. `main`은 PR로만 바꿀 수 있고 이 검사를 통과해야 병합된다. CodeQL과 Dependabot 보안 업데이트는 저장소 설정에서 켰고, GitHub Actions 갱신은 `.github/dependabot.yml`이 맡는다.
 
 ## 아직 없는 것
 
