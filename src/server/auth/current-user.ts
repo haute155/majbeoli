@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { getAuthContext } from "./context";
+import { describeError } from "./errors";
 import { sessionCookieName } from "./handlers";
 import { type CurrentUser, readSession } from "./sessions";
 
@@ -7,8 +8,11 @@ import { type CurrentUser, readSession } from "./sessions";
 export async function getCurrentUser(): Promise<CurrentUser | null> {
   const cookieStore = await cookies();
   const context = getAuthContext();
-  return readSession(
-    context,
-    cookieStore.get(sessionCookieName(context))?.value,
-  );
+  const token = cookieStore.get(sessionCookieName(context))?.value;
+  try {
+    return await readSession(context, token);
+  } catch (error) {
+    // Next.js가 원래 오류를 그대로 로그에 남기므로 쿼리 값을 뺀 새 오류로 바꾼다.
+    throw new Error(`로그인을 확인하지 못했습니다. ${describeError(error)}`);
+  }
 }

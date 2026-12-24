@@ -7,7 +7,7 @@ import { allowsLocalLogin, readAuthConfig } from "./context";
 import { normalizeEmail } from "./email";
 import { createGoogleLogin } from "./google";
 import { hashPassword, verifyPassword } from "./password";
-import { describeError } from "./route";
+import { describeError } from "./errors";
 
 const key = () => randomBytes(32).toString("base64");
 
@@ -57,10 +57,14 @@ describe("비밀번호", () => {
 describe("환경 설정", () => {
   const env = { APP_URL: "http://localhost:3100/", LOOKUP_HMAC_KEY: key(), DATA_ENCRYPTION_KEYS: `k1:${key()}` };
 
-  it("개발과 테스트라고 밝힌 환경에서만 이메일 로그인을 켠다", () => {
+  it("개발이라고 밝힌 환경에서만 이메일 로그인을 켠다", () => {
     expect(["development", "test", "production", "staging", "", undefined].map(allowsLocalLogin)).toEqual([
-      true, true, false, false, false, false,
+      true, false, false, false, false, false,
     ]);
+  });
+
+  it.each(["localhost:3100", "ftp://localhost", "http://"])("주소가 아닌 APP_URL은 거부한다: %s", (APP_URL) => {
+    expect(() => readAuthConfig({ ...env, APP_URL })).toThrow(/^APP_URL은/);
   });
 
   it("구글 키가 없거나 하나만 있으면 구글 로그인만 끈다", () => {
@@ -110,7 +114,7 @@ describe("구글 신원 확인", () => {
   });
 
   it("구글이 오류로 답하면 거부한다", async () => {
-    await expect(exchange(valid, 400).result).rejects.toThrow("구글 로그인 실패");
+    await expect(exchange(valid, 400).result).rejects.toThrow("구글 로그인 실패: 응답 상태 400");
   });
 
   it("구글로 보낼 때 state와 nonce를 넣고 비밀값은 넣지 않는다", () => {

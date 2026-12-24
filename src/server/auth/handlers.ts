@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
 import type { AuthContext } from "./context";
 import { normalizeEmail } from "./email";
+import { describeError } from "./errors";
 import {
   createSession,
   type CurrentUser,
@@ -16,20 +17,22 @@ import {
   findOrCreateGoogleUser,
 } from "./users";
 
-const GOOGLE_COOKIE = "google_login";
-const GOOGLE_PATH = "/api/auth/google";
-
 type CookieContext = Pick<AuthContext, "secureCookies">;
 
 /** __Host-가 붙은 쿠키는 다른 하위 도메인이 덮어쓸 수 없다. HTTPS에서만 쓸 수 있다. */
 export const sessionCookieName = ({ secureCookies }: CookieContext) =>
   secureCookies ? "__Host-session" : "session";
 
+/** 다른 하위 도메인이 심은 쿠키로 남의 계정에 로그인되지 않게 세션 쿠키와 똑같이 보호한다. */
+export const googleCookieName = ({ secureCookies }: CookieContext) =>
+  secureCookies ? "__Host-google_login" : "google_login";
+
 const cookieOptions = ({ secureCookies }: CookieContext) => ({
   httpOnly: true,
   secure: secureCookies,
   // strict로 하면 구글에서 돌아오는 요청에 쿠키가 빠진다.
   sameSite: "lax" as const,
+  path: "/",
 });
 
 const errorResponse = (status: number, message: string) =>
@@ -62,7 +65,7 @@ async function startSession(
   response.cookies.set(
     sessionCookieName(context),
     await createSession(context, userId),
-    { ...cookieOptions(context), path: "/", maxAge: SESSION_SECONDS },
+    { ...cookieOptions(context), maxAge: SESSION_SECONDS },
   );
   response.headers.set("Cache-Control", "no-store");
   return response;
@@ -122,9 +125,8 @@ export function startGoogleLogin(context: AuthContext): NextResponse {
   const response = NextResponse.redirect(
     context.google.authorizationUrl({ state, nonce }),
   );
-  response.cookies.set(GOOGLE_COOKIE, `${state}.${nonce}`, {
+  response.cookies.set(googleCookieName(context), `${state}.${nonce}`, {
     ...cookieOptions(context),
-    path: GOOGLE_PATH,
     maxAge: 10 * 60,
   });
   response.headers.set("Cache-Control", "no-store");
@@ -141,9 +143,8 @@ export async function finishGoogleLogin(
   const redirect = (path: string) => {
     const response = NextResponse.redirect(new URL(path, context.origin), 303);
     // 성공하든 실패하든 한 번만 쓴다.
-    response.cookies.set(GOOGLE_COOKIE, "", {
+    response.cookies.set(googleCookieName(context), "", {
       ...cookieOptions(context),
-      path: GOOGLE_PATH,
       maxAge: 0,
     });
     response.headers.set("Cache-Control", "no-store");
@@ -152,7 +153,7 @@ export async function finishGoogleLogin(
 
   const params = request.nextUrl.searchParams;
   const [state, nonce] =
-    request.cookies.get(GOOGLE_COOKIE)?.value.split(".") ?? [];
+    request.cookies.get(googleCookieName(context))?.value.split(".") ?? [];
   if (!state || !nonce || params.get("state") !== state) {
     return redirect("/login?error=google");
   }
@@ -164,15 +165,17 @@ export async function finishGoogleLogin(
   try {
     identity = await context.google.exchangeCode(code, nonce);
   } catch (error) {
-    console.error(error instanceof Error ? error.message : "구글 로그인 실패");
+    console.error(describeError(error));
     return redirect("/login?error=google");
   }
   try {
     const userId = await findOrCreateGoogleUser(context, identity);
     return await startSession(request, context, userId, redirect("/"));
   } catch (error) {
-    if (!(error instanceof EmailInUseError)) throw error;
-    return redirect("/login?error=email");
+    if (error instanceof EmailInUseError) return redirect("/login?error=email");
+    // 구글에서 돌아온 브라우저 화면이므로 JSON 대신 로그인 화면으로 보낸다.
+    console.error("구글 로그인을 저장하지 못했습니다.", describeError(error));
+    return redirect("/login?error=google");
   }
 }
 
@@ -186,7 +189,6 @@ export async function logOut(request: NextRequest, context: AuthContext) {
   const response = new NextResponse(null, { status: 204 });
   response.cookies.set(sessionCookieName(context), "", {
     ...cookieOptions(context),
-    path: "/",
     maxAge: 0,
   });
   return response;
@@ -194,13 +196,17 @@ export async function logOut(request: NextRequest, context: AuthContext) {
 
 /**
  * 로그인이 필요한 API는 모두 이 함수를 거친다. 로그인하지 않았으면 401을 돌려준다.
- * 가계부 접근 권한은 확인하지 않는다.
+ * 값을 바꾸는 요청이면 출처도 확인한다. 가계부 접근 권한은 확인하지 않는다.
  */
 export async function withUser(
   request: NextRequest,
   context: AuthContext,
   handle: (user: CurrentUser) => Response | Promise<Response>,
 ): Promise<Response> {
+  if (!["GET", "HEAD"].includes(request.method)) {
+    const rejected = rejectForeignOrigin(request, context);
+    if (rejected) return rejected;
+  }
   const user = await readSession(context, sessionToken(request, context));
   return user ? handle(user) : errorResponse(401, "로그인이 필요합니다.");
 }

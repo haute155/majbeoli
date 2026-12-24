@@ -43,6 +43,7 @@ flowchart LR
     C -->|"사용자"| G["실제 처리"]
 ```
 
+- `withUser`는 값을 바꾸는 요청이면 `Origin`도 확인한다.
 - 화면은 `withUser` 대신 `current-user.ts`의 `getCurrentUser`를 쓴다.
 - `context.ts`가 환경 변수를 첫 요청 때 읽는다. 환경 변수가 없어도 빌드된다.
 - `authRoute`는 예상하지 못한 오류를 500으로 답하고 쿼리에 넣은 값을 로그에 남기지 않는다.

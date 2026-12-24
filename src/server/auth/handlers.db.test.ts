@@ -148,6 +148,52 @@ describe("구글 로그인", () => {
     expect(await count("sessions")).toBe(1);
   });
 
+  it("구글 화면에서 취소하면 오류 없이 로그인 화면으로 돌아간다", async () => {
+    const response = await googleLogin({ query: "&error=access_denied" });
+    expect(response.headers.get("location")).toBe(`${origin}/login`);
+    expect(response.cookies.get("google_login")?.value).toBe("");
+  });
+
+  it("바뀐 이메일을 다른 계정이 쓰고 있으면 거부하고 기존 이메일을 유지한다", async () => {
+    const first = cookieOf(await googleLogin());
+    await signUp(request("/", { body: { ...minsu, email: "other@example.com" } }), context);
+    identity = { ...identity, email: "other@example.com" };
+    expect((await googleLogin()).headers.get("location")).toBe(`${origin}/login?error=email`);
+    expect(await (await me(first)).json()).toMatchObject({ email: "minsu@example.com" });
+  });
+
+  it("저장하다 실패하면 로그인 화면으로 보내고 값을 로그에 남기지 않는다", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    identity = { ...identity, sub: "sub-in-log" };
+    await pool.query("alter table sessions rename to sessions_off");
+    try {
+      expect((await googleLogin()).headers.get("location")).toBe(`${origin}/login?error=google`);
+      expect(log.mock.calls).toEqual([["구글 로그인을 저장하지 못했습니다.", "DB 오류 42P01"]]);
+    } finally {
+      await pool.query("alter table sessions_off rename to sessions");
+      log.mockRestore();
+    }
+  });
+
+  it("운영에서는 두 쿠키 모두 __Host-로 보호하고 로그아웃하면 지운다", async () => {
+    const production = { ...context, localLogin: false, secureCookies: true };
+    const started = startGoogleLogin(production);
+    const state = new URL(started.headers.get("location")!).searchParams.get("state");
+    const done = await finishGoogleLogin(
+      request(`/?state=${state}&code=c`, { cookie: cookieOf(started, "__Host-google_login") }),
+      production,
+    );
+    expect(done.headers.get("location")).toBe(`${origin}/`);
+    const out = await logOut(request("/", { body: {}, cookie: cookieOf(done, "__Host-session") }), production);
+    for (const header of [started, done, out].flatMap((r) => r.headers.getSetCookie())) {
+      expect(header).toMatch(/^__Host-/);
+      expect(header).toMatch(/Path=\/;/);
+      expect(header).toMatch(/Secure/);
+      expect(header).not.toMatch(/Domain/i);
+    }
+    expect(await count("sessions")).toBe(0);
+  });
+
   it("키가 없으면 404다", () => {
     expect(startGoogleLogin({ ...context, google: null }).status).toBe(404);
   });
@@ -189,6 +235,15 @@ describe("로그아웃과 401", () => {
     const second = cookieOf(await logIn(request("/", { body: minsu }), context));
     await logOut(request("/", { body: {}, cookie: first }), context);
     expect([(await me(first)).status, (await me(second)).status]).toEqual([401, 200]);
+  });
+
+  it("로그인했어도 다른 사이트가 보낸 변경 요청은 거부한다", async () => {
+    const cookie = cookieOf(await signUp(request("/", { body: minsu }), context));
+    const handle = vi.fn(() => new Response());
+    const foreign = request("/", { body: {}, cookie, origin: "https://evil.example.com" });
+    expect((await withUser(foreign, context, handle)).status).toBe(403);
+    expect(handle).not.toHaveBeenCalled();
+    expect((await withUser(request("/", { body: {}, cookie }), context, handle)).status).toBe(200);
   });
 
   it("만료된 세션은 401이다", async () => {

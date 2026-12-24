@@ -39,8 +39,9 @@ try {
 } catch (error) {
   if (error.code !== "EEXIST") throw error;
   const existing = readFileSync(".env", "utf8");
+  // 이름만 있고 값이 빈 줄도 없는 것으로 본다. 뒤에 덧붙인 값이 쓰인다.
   const missing = Object.entries(added).filter(
-    ([name]) => !new RegExp(`^\\s*(export\\s+)?${name}\\s*=`, "m").test(existing),
+    ([name]) => !new RegExp(`^\\s*(export\\s+)?${name}\\s*=[ \\t]*\\S`, "m").test(existing),
   );
   if (missing.length === 0) {
     console.log(".env가 이미 있어 그대로 두었습니다.");
@@ -50,6 +51,9 @@ try {
     // 값은 출력하지 않는다.
     console.log(
       `.env에 없던 항목을 덧붙였습니다: ${missing.map(([name]) => name).join(", ")}`,
+    );
+    console.log(
+      "LOOKUP_HMAC_KEY를 덧붙였다면 따로 보관하세요. 이미 가입한 사용자가 있다면 예전 열쇠를 되돌려야 합니다.",
     );
   }
 }

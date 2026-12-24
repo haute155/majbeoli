@@ -28,7 +28,7 @@
 ## 명령
 
 - `pnpm dev`: 개발 서버 (http://localhost:3100)
-- `pnpm env:setup`: `.env` 생성 (처음 한 번)
+- `pnpm env:setup`: `.env` 생성. 이미 있으면 새로 생긴 항목만 덧붙인다
 - `pnpm db:up` / `pnpm db:down`: 개발용 Postgres 시작과 종료 (127.0.0.1:5434)
 - `pnpm db:generate` / `pnpm db:migrate`: 스키마 변경을 SQL로 만들기와 적용
 - `pnpm test`: 단위 테스트

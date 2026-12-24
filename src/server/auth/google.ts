@@ -55,9 +55,9 @@ export function createGoogleLogin(
     },
 
     async exchangeCode(code, nonce) {
-      let body: { id_token?: unknown };
+      let response: Response;
       try {
-        const response = await fetcher(TOKEN_URL, {
+        response = await fetcher(TOKEN_URL, {
           method: "POST",
           body: new URLSearchParams({
             code,
@@ -68,11 +68,13 @@ export function createGoogleLogin(
           }),
           signal: AbortSignal.timeout(10_000),
         });
-        if (!response.ok) throw fail("응답 상태");
-        body = await response.json();
       } catch {
-        throw fail("코드 교환");
+        throw fail("연결");
       }
+      if (!response.ok) throw fail(`응답 상태 ${response.status}`);
+      const body = (await response.json().catch(() => null)) as {
+        id_token?: unknown;
+      } | null;
 
       // 토큰을 브라우저가 아니라 구글에서 HTTPS로 직접 받으므로 서명은 확인하지 않는다.
       // https://developers.google.com/identity/openid-connect/openid-connect

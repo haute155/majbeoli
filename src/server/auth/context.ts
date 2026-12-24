@@ -9,7 +9,7 @@ export type AuthContext = {
   lookup: LookupHash;
   /** 브라우저가 접속하는 주소. 예: http://localhost:3100 */
   origin: string;
-  /** 이메일과 비밀번호 로그인. 개발과 테스트에서만 켠다. */
+  /** 이메일과 비밀번호 로그인. 개발에서만 켠다. */
   localLogin: boolean;
   secureCookies: boolean;
   /** 구글 키가 없으면 null */
@@ -20,7 +20,7 @@ type Env = Record<string, string | undefined>;
 
 /** 환경을 명시하지 않았거나 모르는 값이면 운영으로 보고 끈다. */
 export function allowsLocalLogin(nodeEnv: string | undefined): boolean {
-  return nodeEnv === "development" || nodeEnv === "test";
+  return nodeEnv === "development";
 }
 
 function required(env: Env, name: string): string {
@@ -33,7 +33,10 @@ function required(env: Env, name: string): string {
 
 export function readAuthConfig(env: Env): Omit<AuthContext, "db"> {
   const appUrl = required(env, "APP_URL");
-  if (!URL.canParse(appUrl)) throw new Error("APP_URL 형식이 올바르지 않습니다.");
+  // "localhost:3100"처럼 http://를 빼도 주소로 해석되므로 앞부분까지 확인한다.
+  if (!/^https?:\/\//.test(appUrl) || !URL.canParse(appUrl)) {
+    throw new Error("APP_URL은 http:// 또는 https://로 시작해야 합니다.");
+  }
   const { origin } = new URL(appUrl);
   const { GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: clientSecret } = env;
   return {

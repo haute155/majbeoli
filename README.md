@@ -53,7 +53,7 @@ pnpm db:migrate   # 테이블 생성
 pnpm dev          # http://localhost:3100
 ```
 
-예전에 만든 `.env`가 있다면 `pnpm env:setup`을 다시 실행하세요. 새로 생긴 항목만 추가됩니다. `DATA_ENCRYPTION_KEYS`를 잃으면 저장한 데이터를 복구할 수 없고, `LOOKUP_HMAC_KEY`를 잃으면 기존 사용자가 로그인할 수 없습니다.
+예전에 만든 `.env`가 있다면 `pnpm env:setup`을 다시 실행하세요. 새로 생긴 항목만 추가됩니다. `DATA_ENCRYPTION_KEYS`를 잃으면 저장한 데이터를 복구할 수 없고, `LOOKUP_HMAC_KEY`를 잃으면 기존 사용자를 찾지 못해 빈 계정이 새로 생깁니다.
 
 개발 환경에서는 이메일과 비밀번호로 가입할 수 있습니다. 구글 로그인을 쓰려면 구글 콘솔에 `http://localhost:3100/api/auth/google/callback`을 등록하고 `.env`에 `GOOGLE_CLIENT_ID`와 `GOOGLE_CLIENT_SECRET`을 넣으세요.
 
