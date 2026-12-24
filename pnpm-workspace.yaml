@@ -1,3 +1,7 @@
 ignoredBuiltDependencies:
   - sharp
   - unrs-resolver
+
+# drizzle-kit에 딸려 오는 옛 esbuild(0.18)에 취약점이 있어, drizzle-kit이 직접 쓰는 버전으로 맞춘다.
+overrides:
+  "@esbuild-kit/core-utils>esbuild": 0.25.12
