@@ -9,7 +9,7 @@ export type AuthContext = {
   lookup: LookupHash;
   /** 브라우저가 접속하는 주소. 예: http://localhost:3100 */
   origin: string;
-  /** 이메일과 비밀번호 로그인. 개발에서만 켠다. */
+  /** 이메일과 비밀번호 로그인. 내 컴퓨터의 개발 서버에서만 켠다. */
   localLogin: boolean;
   secureCookies: boolean;
   /** 구글 키가 없으면 null */
@@ -18,9 +18,18 @@ export type AuthContext = {
 
 type Env = Record<string, string | undefined>;
 
-/** 환경을 명시하지 않았거나 모르는 값이면 운영으로 보고 끈다. */
-export function allowsLocalLogin(nodeEnv: string | undefined): boolean {
-  return nodeEnv === "development";
+/**
+ * 이메일 로그인을 열고 쿠키의 HTTPS 조건을 푸는 기준이다. 확실하지 않으면 운영으로 본다.
+ * 운영 서버에 NODE_ENV를 잘못 넣어도 열리지 않도록 접속 주소도 확인한다.
+ */
+export function isLocalDevelopment(
+  nodeEnv: string | undefined,
+  origin: string,
+): boolean {
+  return (
+    nodeEnv === "development" &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(new URL(origin).hostname)
+  );
 }
 
 function required(env: Env, name: string): string {
@@ -38,13 +47,14 @@ export function readAuthConfig(env: Env): Omit<AuthContext, "db"> {
     throw new Error("APP_URL은 http:// 또는 https://로 시작해야 합니다.");
   }
   const { origin } = new URL(appUrl);
+  const local = isLocalDevelopment(env.NODE_ENV, origin);
   const { GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: clientSecret } = env;
   return {
     cipher: createFieldCipher(required(env, "DATA_ENCRYPTION_KEYS")),
     lookup: createLookupHash(required(env, "LOOKUP_HMAC_KEY")),
     origin,
-    localLogin: allowsLocalLogin(env.NODE_ENV),
-    secureCookies: env.NODE_ENV !== "development",
+    localLogin: local,
+    secureCookies: !local,
     google:
       clientId && clientSecret
         ? createGoogleLogin({

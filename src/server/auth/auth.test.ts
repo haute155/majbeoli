@@ -3,7 +3,7 @@ import { DrizzleQueryError } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { createFieldCipher } from "../crypto/field-cipher";
 import { createLookupHash } from "../crypto/lookup-hash";
-import { allowsLocalLogin, readAuthConfig } from "./context";
+import { readAuthConfig } from "./context";
 import { normalizeEmail } from "./email";
 import { createGoogleLogin } from "./google";
 import { hashPassword, verifyPassword } from "./password";
@@ -57,10 +57,19 @@ describe("비밀번호", () => {
 describe("환경 설정", () => {
   const env = { APP_URL: "http://localhost:3100/", LOOKUP_HMAC_KEY: key(), DATA_ENCRYPTION_KEYS: `k1:${key()}` };
 
-  it("개발이라고 밝힌 환경에서만 이메일 로그인을 켠다", () => {
-    expect(["development", "test", "production", "staging", "", undefined].map(allowsLocalLogin)).toEqual([
-      true, false, false, false, false, false,
-    ]);
+  it.each([
+    ["development", "http://localhost:3100", true],
+    ["development", "http://127.0.0.1:3100", true],
+    ["development", "https://app.example.com", false],
+    ["development", "https://localhost.example.com", false],
+    ["development", "https://localhost@app.example.com", false],
+    ["test", "http://localhost:3100", false],
+    ["production", "http://localhost:3100", false],
+    ["staging", "http://localhost:3100", false],
+    ["", "http://localhost:3100", false],
+    [undefined, "http://localhost:3100", false],
+  ])("NODE_ENV가 %s이고 주소가 %s이면 이메일 로그인 허용은 %s다", (NODE_ENV, APP_URL, local) => {
+    expect(readAuthConfig({ ...env, NODE_ENV, APP_URL })).toMatchObject({ localLogin: local, secureCookies: !local });
   });
 
   it.each(["localhost:3100", "ftp://localhost", "http://"])("주소가 아닌 APP_URL은 거부한다: %s", (APP_URL) => {
