@@ -6,11 +6,11 @@
 
 ## 현재 상태
 
-개발 중이며 아직 사용할 수 있는 화면은 없습니다. 진행 상황은 [이슈](https://github.com/haute155/majbeoli/issues)에서 볼 수 있습니다.
+개발 중이며 지금은 로그인까지 할 수 있습니다. 진행 상황은 [이슈](https://github.com/haute155/majbeoli/issues)에서 볼 수 있습니다.
 
 - [x] 월 예산과 투자 가능액 계산
 - [x] PostgreSQL 저장과 필드 암호화
-- [ ] 로그인 ([#3](https://github.com/haute155/majbeoli/issues/3))
+- [x] 로그인 ([#3](https://github.com/haute155/majbeoli/issues/3))
 - [ ] 가계부별 접근 권한 ([#4](https://github.com/haute155/majbeoli/issues/4))
 - [ ] 예산 API ([#5](https://github.com/haute155/majbeoli/issues/5))
 - [ ] 첫 예산 만들기 화면 ([#6](https://github.com/haute155/majbeoli/issues/6))
@@ -26,6 +26,7 @@ src/
 ├─ app/               화면
 ├─ domain/            예산 계산. DB와 화면을 모르는 순수 함수
 └─ server/
+   ├─ auth/           로그인과 세션
    ├─ crypto/         필드 암호화
    ├─ db/             테이블 정의와 연결
    └─ budget/         예산 저장과 조회
@@ -52,7 +53,9 @@ pnpm db:migrate   # 테이블 생성
 pnpm dev          # http://localhost:3100
 ```
 
-`.env`의 `DATA_ENCRYPTION_KEYS`를 잃으면 저장한 데이터를 복구할 수 없습니다.
+예전에 만든 `.env`가 있다면 `pnpm env:setup`을 다시 실행하세요. 새로 생긴 항목만 추가됩니다. `DATA_ENCRYPTION_KEYS`를 잃으면 저장한 데이터를 복구할 수 없고, `LOOKUP_HMAC_KEY`를 잃으면 기존 사용자가 로그인할 수 없습니다.
+
+개발 환경에서는 이메일과 비밀번호로 가입할 수 있습니다. 구글 로그인을 쓰려면 구글 콘솔에 `http://localhost:3100/api/auth/google/callback`을 등록하고 `.env`에 `GOOGLE_CLIENT_ID`와 `GOOGLE_CLIENT_SECRET`을 넣으세요.
 
 ## 검사
 

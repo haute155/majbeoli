@@ -17,6 +17,10 @@ import {
 const encrypted = (column: AnyPgColumn): SQL =>
   sql`${column} ~ '^v1[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]*[.][A-Za-z0-9_-]{22}$'`;
 
+// 이름이 _lookup으로 끝나는 열은 lookup-hash.ts가 만든 찾기용 값만 저장한다.
+const lookupHash = (column: AnyPgColumn): SQL =>
+  sql`${column} ~ '^[A-Za-z0-9_-]{43}$'`;
+
 const month = (column: AnyPgColumn): SQL =>
   sql`${column} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`;
 
@@ -130,5 +134,47 @@ export const budgetItems = pgTable(
     check("budget_items_start_month_format", month(t.startMonth)),
     check("budget_items_end_month_format", month(t.endMonth)),
     check("budget_items_month_order", sql`${t.startMonth} <= ${t.endMonth}`),
+  ],
+);
+
+export const users = pgTable(
+  "users",
+  {
+    id: uuid("id").primaryKey(),
+    emailEnc: text("email_enc").notNull(),
+    emailLookup: text("email_lookup").notNull().unique(),
+    /** 구글 계정 번호도 사람을 알아낼 수 있는 값이라 원문을 저장하지 않는다. */
+    googleSubLookup: text("google_sub_lookup").unique(),
+    /** 개발용 로그인에서만 쓴다. */
+    passwordHash: text("password_hash"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("users_email_encrypted", encrypted(t.emailEnc)),
+    check("users_email_lookup_format", lookupHash(t.emailLookup)),
+    check("users_google_sub_lookup_format", lookupHash(t.googleSubLookup)),
+    check("users_password_hashed", sql`${t.passwordHash} like 'scrypt$%'`),
+    check(
+      "users_has_login_method",
+      sql`${t.googleSubLookup} is not null or ${t.passwordHash} is not null`,
+    ),
+  ],
+);
+
+export const sessions = pgTable(
+  "sessions",
+  {
+    /** 쿠키에 든 토큰의 SHA-256. DB가 유출돼도 이 값으로는 로그인할 수 없다. */
+    tokenHash: text("token_hash").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("sessions_user").on(t.userId),
+    index("sessions_expires_at").on(t.expiresAt),
+    check("sessions_token_hashed", sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
   ],
 );
