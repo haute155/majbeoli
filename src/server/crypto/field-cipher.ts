@@ -10,9 +10,16 @@ export type FieldLocation = {
   column: string;
 };
 
+/** 가계부에 속하지 않는 값(사용자 이메일)의 위치 */
+export type UserFieldLocation = Omit<FieldLocation, "householdId"> & {
+  householdId: null;
+};
+
+type AnyLocation = FieldLocation | UserFieldLocation;
+
 export type FieldCipher = {
-  encryptText(value: string, location: FieldLocation): string;
-  decryptText(stored: string, location: FieldLocation): string;
+  encryptText(value: string, location: AnyLocation): string;
+  decryptText(stored: string, location: AnyLocation): string;
   encryptWon(amount: number, location: FieldLocation): string;
   decryptWon(stored: string, location: FieldLocation): number;
 };
@@ -46,9 +53,11 @@ function normalizeId(id: string): string {
   return normalized;
 }
 
-function additionalData(keyId: string, location: FieldLocation): Buffer {
+function additionalData(keyId: string, location: AnyLocation): Buffer {
   const { table, column } = location;
-  const householdId = normalizeId(location.householdId);
+  // "user"는 UUID가 아니므로 어떤 가계부의 암호문과도 겹치지 않는다.
+  const householdId =
+    location.householdId === null ? "user" : normalizeId(location.householdId);
   const rowId = normalizeId(location.rowId);
   return Buffer.from(
     JSON.stringify([VERSION, keyId, householdId, table, rowId, column]),
@@ -59,7 +68,7 @@ export function createFieldCipher(keySpec: string): FieldCipher {
   const keys = parseKeys(keySpec);
   const [currentKeyId, currentKey] = [...keys][0];
 
-  function encryptText(value: string, location: FieldLocation): string {
+  function encryptText(value: string, location: AnyLocation): string {
     const iv = randomBytes(IV_BYTES);
     const cipher = createCipheriv("aes-256-gcm", currentKey, iv);
     cipher.setAAD(additionalData(currentKeyId, location));
@@ -73,7 +82,7 @@ export function createFieldCipher(keySpec: string): FieldCipher {
     ].join(".");
   }
 
-  function decryptText(stored: string, location: FieldLocation): string {
+  function decryptText(stored: string, location: AnyLocation): string {
     const parts = stored.split(".");
     const [version, keyId, iv, body, tag] = parts;
     const key = keys.get(keyId);
